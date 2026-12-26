@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "drdrill"
+version = "0.1.0"
+description = "PostgreSQL primary/standby failover drill with measured RTO and RPO"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Nitesh Prakash" }]
+dependencies = ["psycopg[binary]>=3.1"]
+
+[project.optional-dependencies]
+test = ["pytest>=7"]
+
+[project.scripts]
+drdrill = "drdrill.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
