@@ -10,4 +10,6 @@ Target completion: 2026-12-28 (IST)
 - [x] RTO/RPO measurement and a JSON + Markdown drill report
 - [x] CLI (`drdrill run`, `drdrill status`, `drdrill reset`) with unit tests for timing and report logic
 - [x] GitHub Actions CI: unit tests plus the full drill against the Compose stack
-- [ ] README: quick start, sample report from a real run, layout, design notes
+- [x] README: quick start, sample report from a real run, layout, design notes
+
+Status: complete
