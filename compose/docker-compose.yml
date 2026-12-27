@@ -1,0 +1,55 @@
+# PostgreSQL primary + streaming-replication standby for the DR drill.
+# Synthetic data only. Host ports: primary 54321, standby 54322.
+name: drdrill
+
+x-pg-env: &pg-env
+  POSTGRES_USER: drdrill
+  POSTGRES_PASSWORD: drdrill
+  POSTGRES_DB: drdrill
+  REPLICATION_USER: replicator
+  REPLICATION_PASSWORD: replicator
+
+services:
+  primary:
+    image: postgres:16
+    environment: *pg-env
+    command: >
+      postgres
+      -c wal_level=replica
+      -c max_wal_senders=10
+      -c max_replication_slots=10
+      -c hot_standby=on
+      -c wal_keep_size=64MB
+      -c listen_addresses=*
+    volumes:
+      - ./primary-init.sh:/docker-entrypoint-initdb.d/10-replication.sh:ro
+      - primary-data:/var/lib/postgresql/data
+    ports:
+      - "54321:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U drdrill -d drdrill"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  standby:
+    image: postgres:16
+    environment: *pg-env
+    entrypoint: ["/bin/bash", "/standby-entrypoint.sh"]
+    volumes:
+      - ./standby-entrypoint.sh:/standby-entrypoint.sh:ro
+      - standby-data:/var/lib/postgresql/data
+    ports:
+      - "54322:5432"
+    depends_on:
+      primary:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U drdrill -d drdrill"]
+      interval: 2s
+      timeout: 3s
+      retries: 60
+
+volumes:
+  primary-data:
+  standby-data:
