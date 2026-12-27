@@ -20,10 +20,15 @@ jobs:
       - name: Unit and integration tests
         run: pytest -v
 
-  compose-replication:
+  compose-drill:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: pip install -e .
       - name: Start primary + standby
         run: docker compose -f compose/docker-compose.yml up -d --wait
       - name: Standby is in recovery and streaming
@@ -32,6 +37,22 @@ jobs:
         run: |
           test "$(psql -h localhost -p 54322 -U drdrill -d drdrill -tAc 'SELECT pg_is_in_recovery()')" = t
           test "$(psql -h localhost -p 54321 -U drdrill -d drdrill -tAc "SELECT count(*) FROM pg_stat_replication WHERE state = 'streaming'")" = 1
+      - name: Status before the drill
+        run: drdrill status
+      - name: Failover drill (fail the build if RTO is over 30 s)
+        run: drdrill run --max-rto 30
+      - name: Status after the drill
+        run: drdrill status
+      - name: Drill report in the job summary
+        if: always()
+        run: cat reports/drill-report.md >> "$GITHUB_STEP_SUMMARY" || true
+      - name: Upload drill report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: drill-report
+          path: reports/
+          if-no-files-found: ignore
       - name: Logs on failure
         if: failure()
         run: docker compose -f compose/docker-compose.yml logs
