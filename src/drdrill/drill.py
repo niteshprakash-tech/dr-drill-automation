@@ -47,6 +47,17 @@ class DrillResult:
         return self.rto_seconds is not None and not self.lost_after_failover
 
 
+def stamp_offsets(steps: list[Step], outage: datetime) -> list[Step]:
+    """Fill ``seconds_from_outage`` for every step at or after the outage.
+
+    Steps before the outage keep ``None``: they are context, not recovery time.
+    """
+    for s in steps:
+        if s.seconds_from_outage is None and s.at >= outage:
+            s.seconds_from_outage = round((s.at - outage).total_seconds(), 3)
+    return steps
+
+
 def run_drill(backend: failover.Backend, primary: Endpoint, standby: Endpoint,
               target_file: str | Path, warmup: float = 3.0, settle: float = 2.0,
               interval: float = 0.02, timeout: float = 60.0) -> DrillResult:
@@ -90,9 +101,7 @@ def run_drill(backend: failover.Backend, primary: Endpoint, standby: Endpoint,
         thread.join(timeout=10)
     steps.append(Step("writer stopped", utcnow()))
 
-    for s in steps:
-        if s.seconds_from_outage is None and s.at >= outage:
-            s.seconds_from_outage = round((s.at - outage).total_seconds(), 3)
+    stamp_offsets(steps, outage)
 
     surviving = surviving_seqs(standby)
     return DrillResult(
