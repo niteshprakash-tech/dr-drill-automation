@@ -13,7 +13,7 @@ if [ ! -s "$PGDATA/PG_VERSION" ]; then
   chown postgres:postgres "$PGDATA"
   chmod 700 "$PGDATA"
   until gosu postgres pg_basebackup -h primary -p 5432 -U "$REPLICATION_USER" \
-        -D "$PGDATA" -X stream -S standby_slot -R -P; do
+        -D "$PGDATA" -X stream -S standby_slot -R -P --checkpoint=fast; do
     echo "standby: primary not ready yet, retrying in 2s"
     sleep 2
   done
