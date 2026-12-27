@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: PostgreSQL binaries for the local primary/standby harness
+        run: |
+          ls /usr/lib/postgresql/*/bin/pg_ctl || (sudo apt-get update && sudo apt-get install -y postgresql)
+      - name: Install
+        run: pip install -e ".[test]"
+      - name: Unit and integration tests
+        run: pytest -v
+
+  compose-replication:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start primary + standby
+        run: docker compose -f compose/docker-compose.yml up -d --wait
+      - name: Standby is in recovery and streaming
+        env:
+          PGPASSWORD: drdrill
+        run: |
+          test "$(psql -h localhost -p 54322 -U drdrill -d drdrill -tAc 'SELECT pg_is_in_recovery()')" = t
+          test "$(psql -h localhost -p 54321 -U drdrill -d drdrill -tAc "SELECT count(*) FROM pg_stat_replication WHERE state = 'streaming'")" = 1
+      - name: Logs on failure
+        if: failure()
+        run: docker compose -f compose/docker-compose.yml logs
+      - name: Tear down
+        if: always()
+        run: docker compose -f compose/docker-compose.yml down -v
