@@ -84,7 +84,8 @@ def run_drill(backend: failover.Backend, primary: Endpoint, standby: Endpoint,
         backend.stop(primary.name)
         steps.append(Step("primary killed", outage, 0.0))
         failover.wait_until_down(primary, timeout=timeout)
-        steps.append(Step("primary confirmed down", utcnow()))
+        down_at = utcnow()
+        steps.append(Step("primary confirmed down", down_at))
 
         failover.promote(standby)
         steps.append(Step("standby promoted", utcnow()))
@@ -111,8 +112,10 @@ def run_drill(backend: failover.Backend, primary: Endpoint, standby: Endpoint,
         standby_before={"in_recovery": status.in_recovery,
                         "replay_lag_bytes": status.replay_lag_bytes,
                         "seconds_since_last_replay": status.seconds_since_last_replay},
-        rto_seconds=metrics.rto_seconds(outage, writer.history),
-        rpo=metrics.rpo(outage, writer.acknowledged, surviving),
+        rto_seconds=metrics.rto_seconds(outage, writer.history, on=standby.name),
+        # Every write the old primary acknowledged happened before it was
+        # confirmed down (a kill takes a few ms to land), so that is the cut-off.
+        rpo=metrics.rpo(down_at, writer.acknowledged, surviving),
         writes_ok=sum(1 for w in writer.history if w.ok),
         writes_failed=sum(1 for w in writer.history if not w.ok),
         new_primary=standby.name,

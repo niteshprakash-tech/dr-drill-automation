@@ -19,6 +19,16 @@ def test_rto_is_time_to_first_ok_write_after_outage():
     assert metrics.rto_seconds(T0, writes) == 2.25
 
 
+def test_rto_ignores_late_acks_from_the_dying_primary():
+    # The kill was issued at T0 but the old primary still acknowledged one
+    # write 20 ms later; recovery is the first write on the new primary.
+    writes = [WriteResult(1, True, at(0.02), "primary"),
+              WriteResult(2, False, at(0.5), "primary", "OperationalError"),
+              WriteResult(3, True, at(1.75), "standby")]
+    assert metrics.rto_seconds(T0, writes) == 0.02
+    assert metrics.rto_seconds(T0, writes, on="standby") == 1.75
+
+
 def test_rto_none_when_app_never_recovers():
     writes = [WriteResult(1, True, at(-1), "primary"),
               WriteResult(2, False, at(1), "primary", "OperationalError")]
